@@ -1,0 +1,15 @@
+{
+  "name": "ai-video-automation",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "render": "remotion render src/index.jsx HelloHindi out/hello-hindi.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.524",
+    "@remotion/google-fonts": "4.0.524",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.524"
+  }
+}

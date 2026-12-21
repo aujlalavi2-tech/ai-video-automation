@@ -1,0 +1,95 @@
+name: Stage 2 - Generate Script
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Video topic (any language)'
+        required: true
+        type: string
+      language:
+        description: 'Video language'
+        type: choice
+        options: [hindi, punjabi, english]
+        default: hindi
+      format:
+        description: 'Video format'
+        type: choice
+        options: [documentary, historical, educational, political, storytelling]
+        default: documentary
+      duration_minutes:
+        description: 'Video length in minutes'
+        type: choice
+        options: ['1', '2', '3', '5', '8', '10']
+        default: '3'
+      notes:
+        description: 'Optional extra instructions (tone, points to include, audience)'
+        required: false
+        type: string
+      model_preference:
+        description: 'auto = fastest free models first, best_quality = strongest free model first'
+        type: choice
+        options: [auto, best_quality]
+        default: auto
+      daily_request_limit:
+        description: 'Our own safety limit for AI requests per day'
+        type: string
+        default: '60'
+      test_mode:
+        description: 'TEST ONLY: make a fake script, no API key used'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# Only one script job at a time, so saving results never collides.
+concurrency:
+  group: stage2-generate
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Self-test (does not use your API key)
+        run: node stage2_selftest.mjs
+
+      - name: Generate the script
+        env:
+          TOPIC: ${{ inputs.topic }}
+          LANGUAGE: ${{ inputs.language }}
+          FORMAT: ${{ inputs.format }}
+          DURATION_MIN: ${{ inputs.duration_minutes }}
+          NOTES: ${{ inputs.notes }}
+          MODEL_PREFERENCE: ${{ inputs.model_preference }}
+          MAX_REQUESTS_PER_DAY: ${{ inputs.daily_request_limit }}
+          MOCK_LLM: ${{ inputs.test_mode && '1' || '0' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node stage2_generate.mjs
+
+      - name: Save the script into your repository
+        if: always()
+        run: |
+          mkdir -p projects usage
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add projects usage
+          if git diff --cached --quiet; then
+            echo "Nothing new to save."
+          else
+            git commit -m "Stage 2: new script (run ${{ github.run_number }})"
+            for i in 1 2 3; do
+              git pull --rebase origin "$GITHUB_REF_NAME" && git push && break
+              sleep 5
+            done
+          fi

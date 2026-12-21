@@ -1,0 +1,44 @@
+name: Stage 2 - Check Script
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: 'Project folder name (for example p-20261221-101500-hi-historical) or the word all'
+        required: true
+        default: 'all'
+  push:
+    paths:
+      - 'projects/*/script.json'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the script
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PROJECT_INPUT: ${{ inputs.project }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            files=$(git diff --name-only HEAD~1 HEAD -- 'projects/*/script.json' || true)
+            node stage2_validate.mjs $files
+          elif [ "$PROJECT_INPUT" = "all" ]; then
+            node stage2_validate.mjs --all
+          else
+            node stage2_validate.mjs --project "$PROJECT_INPUT"
+          fi
